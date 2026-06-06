@@ -1,0 +1,7 @@
+# verification screenshots & browser-automation debug output (throwaway)
+_shots/
+.playwright-mcp/
+
+# macOS / editor cruft
+.DS_Store
+*.swp

@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>AKO · Agentic Kernel Optimization · 内部分享</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;800&family=Noto+Serif+SC:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="styles.css?v=8">
+<script src="deck-stage.js"></script>
+</head>
+<body>
+<deck-stage width="1920" height="1080">
+
+<!-- ===== 01 · 封面 ===================================================== -->
+<section class="slide scrim-b scrim-l" data-label="01 封面">
+  <img class="bleed" src="assets/figures/reuse-ako4x-hero.webp" alt="AKO 机器人在机房中优化 kernel">
+  <div class="pad bottom">
+    <div class="col">
+      <div class="badge">AKO · Agentic Kernel Optimization</div>
+      <h1 class="title big" style="margin-top:28px;">从一个<span class="amber">意外的发现</span>说起</h1>
+      <p class="lead" style="max-width:980px;">我们怎么一步步走到「用 coding agent 做 kernel 优化」，以及——为什么它这么好。</p>
+      <div class="cover-meta">
+        <div class="m"><div class="k">分享</div><div class="v">AKO 内部技术分享</div></div>
+        <div class="m"><div class="k">时间</div><div class="v">2026 · 06</div></div>
+        <div class="m"><div class="k">开源</div><div class="v">AKO · AKO4ALL · AKO4X</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="chrome"><div class="brand"><img src="assets/figures/reuse-logo.png" alt=""><b>AKO</b></div><div class="pg"><b>01</b> / 22</div></div>
+</section>
+
+<!-- ===== 02 · 起点 + 第一反应 ======================================= -->
+<section class="slide" data-label="02 起点·fixed workflow">
+  <div class="split r">
+    <div class="body">
+      <div class="kicker"><span class="dot"></span>§ 1 · 起点</div>
+      <h2 class="title">一开始，我们走的是「<span class="amber">固定流程</span>」这条路</h2>
+      <ul class="dash">
+        <li>比赛：MLSys 2026 · FlashInfer kernel 优化（B200），baseline 是<span class="cy">专家实现</span></li>
+        <li>第一反应：上 fixed workflow —— 反思迭代、KernelBand、AccelOpt…</li>
+        <li>精心设计的流程、预设好的每一步</li>
+      </ul>
+    </div>
+    <div class="media"><img src="assets/figures/s10-closedloop.png" alt="固定的迭代流程"></div>
+  </div>
+  <div class="chrome"><div class="brand"><img src="assets/figures/reuse-logo.png" alt=""><b>AKO</b></div><div class="pg"><b>02</b> / 22</div></div>
+</section>
+
+<!-- ===== 03 · 意外发现 ============================================== -->
+<section class="slide scrim-b" data-label="03 意外发现">
+  <img class="bleed" src="assets/figures/s05-pipeline-vs-agent.png" alt="固定流水线 vs 自由的 agent">
+  <div class="pad bottom"><div class="col">
+    <div class="kicker"><span class="dot"></span>§ 1 · 意外的发现</div>
+    <h2 class="title">固定流程，竟然干不过<span class="amber">「裸」Claude Code</span></h2>
+    <p class="lead">相同模型、相同时间 —— 一个<span class="cy">连 profiler 都没给</span>的 Claude Code 连续工作，效果反而全面超过这些精心设计的 fixed workflow。</p>
+  </div></div>
+  <div class="chrome"><div class="brand"><img src="assets/figures/reuse-logo.png" alt=""><b>AKO</b></div><div class="pg"><b>03</b> / 22</div></div>
+</section>
+
+<!-- ===== 04 · 那个念头 → 搭 harness ================================= -->
+<section class="slide scrim-tb" data-label="04 那个念头·起飞">
+  <img class="bleed" src="assets/figures/story-liftoff.png" alt="机器人乘 kernel cube 火箭起飞">
+  <div class="pad"><div class="col">
+    <div class="kicker"><span class="dot"></span>§ 1 · 那个念头</div>
+    <h2 class="title">那如果，让它<span class="cy">自主跑得更久</span>呢？</h2>
+    <p class="lead">既然裸 agent 都能赢 —— 把它放进一个更顺手、能自主迭代更久的环境里，效果岂不要<span class="amber">「起飞」</span>？于是，我们开始搭 harness。</p>
+  </div></div>
+  <div class="chrome"><div class="brand"><img src="assets/figures/reuse-logo.png" alt=""><b>AKO</b></div><div class="pg"><b>04</b> / 22</div></div>
+</section>
+
+<!-- ===== 05 · 时间线 =============================================== -->
+<section class="slide" data-label="05 时间线">
+  <div class="pad center">
+    <div class="kicker"><span class="dot"></span>§ 1 · 英雄所见略同</div>
+    <h2 class="title" style="margin-bottom:6px;">我们不是唯一这么想的</h2>
+    <div class="timeline">
+      <div class="row now"><div class="when">我们的发现</div><div class="what"><b>固定流程全面落后于裸 Claude Code</b> → 决定搭 harness，让它自主跑更久（早于下面这些）</div></div>
+      <div class="row"><div class="when">~ 3.10</div><div class="what">Karpathy 的 <b>AutoResearch</b> 爆火，思路高度一致；AKO4ALL 大幅参考其实现（再加 kernel 优化特定部分）</div></div>
+      <div class="row"><div class="when">3.24</div><div class="what">我们开源 <b>AKO4ALL</b>，展示了不错的效果</div></div>
+      <div class="row"><div class="when">次日 ~3.25</div><div class="what">NVIDIA <b>AVO</b>：几乎同样的事（更系统，但未开源）</div></div>
+      <div class="row"><div class="when">此后</div><div class="what">大家逐渐发现 agentic 效果极好；<b>MLSys 2026 full-agent</b> 获奖方案，基本都是 agentic（Claude Code）</div></div>
+    </div>
+    <p style="font-family:var(--mono); font-size:16px; color:var(--w-30); margin-top:28px;">* 外部名称 / 日期以最终核对为准</p>
+  </div>
+  <div class="chrome"><div class="brand"><img src="assets/figures/reuse-logo.png" alt=""><b>AKO</b></div><div class="pg"><b>05</b> / 22</div></div>
+</section>
+
+<!-- ===== 06 · 于是有了 AKO（reveal）================================ -->
+<section class="slide" data-label="06 AKO reveal">
+  <div class="split r">
+    <div class="body">
+      <div class="kicker"><span class="dot"></span>§ 2 · 于是有了 AKO</div>
+      <h2 class="title">我们做了<span class="amber">两个 harness</span></h2>
+      <p class="lead" style="margin-top:22px;">AKO 不是新模型，也不是搜索算法 —— 是给 coding agent 的 <span class="cy">kernel 优化环境</span>。我们开源了两个：</p>
+      <ul class="dash" style="margin-top:24px;">
+        <li><span class="amber">AKO4ALL</span> —— 轻量、drop-in，几分钟上手</li>
+        <li><span class="amber">AKO4X</span> —— campaign 级，多轮、可复现、自进化</li>
+      </ul>
+    </div>
+    <div class="media"><img src="assets/figures/s02-presenting.png" alt="机器人捧出 kernel cube"></div>
+  </div>
+  <div class="chrome"><div class="brand"><img src="assets/figures/reuse-logo.png" alt=""><b>AKO</b></div><div class="pg"><b>06</b> / 22</div></div>
+</section>
+
+<!-- ===== 07 · AKO4ALL ============================================= -->
+<section class="slide" data-label="07 AKO4ALL">
+  <div class="split l">
+    <div class="media"><img src="assets/figures/reuse-ako4all-hero.png" alt="AKO4ALL 工作坊"></div>
+    <div class="body">
+      <div class="kicker"><span class="dot"></span>§ 2 · 工具一</div>
+      <h2 class="title">AKO4ALL · <span class="cy">轻量</span></h2>
+      <ul class="dash">
+        <li>一个 drop-in 的 Claude Code skill</li>
+        <li>自带 KernelBench，自带 kernel（+reference）即可开跑</li>
+        <li>在一条分支上持续迭代、记录轨迹</li>
+        <li>适合<span class="amber">快速优化单个 kernel</span>、快速适配新硬件</li>
+      </ul>
+    </div>
+  </div>
+  <div class="chrome"><div class="brand"><img src="assets/figures/reuse-logo.png" alt=""><b>AKO</b></div><div class="pg"><b>07</b> / 22</div></div>
+</section>
+
+<!-- ===== 08 · AKO4X =============================================== -->
+<section class="slide" data-label="08 AKO4X">
+  <div class="split l">
+    <div class="media fit" style="background:#0B0E14; padding:48px;">
+      <img src="assets/figures/reuse-ako4x-modes.webp" alt="AKO4X 三种 mode">
+    </div>
+    <div class="body">
+      <div class="kicker"><span class="dot"></span>§ 2 · 工具二</div>
+      <h2 class="title">AKO4X · <span class="amber">campaign 级</span></h2>
+      <ul class="dash">
+        <li>为每轮优化创建<span class="cy">隔离环境</span></li>
+        <li>per-operator archive：variant、lessons、dead-ends</li>
+        <li>跨轮记忆，越做越强</li>
+        <li>三种 mode：手动 → 闭环 → <span class="amber">harness 协同进化</span></li>
+      </ul>
+    </div>
+  </div>
+  <div class="chrome"><div class="brand"><img src="assets/figures/reuse-logo.png" alt=""><b>AKO</b></div><div class="pg"><b>08</b> / 22</div></div>
+</section>
+
+<!-- ===== 09 · 设计理念 ①② ========================================= -->
+<section class="slide" data-label="09 设计理念">
+  <div class="pad center">
+    <div class="kicker"><span class="dot"></span>§ 2 · 设计理念（来自设计者的思考）</div>
+    <h2 class="title">我们只信<span class="amber">两条准则</span></h2>
+    <div class="duo2">
+      <div class="c one">
+        <div class="h">① 尽可能少地限制</div>
+        <div class="t">把决策权还给 agent</div>
+        <div class="d">不要把优化智慧<b>写死</b>进流水线。模型越强，被写死的决策越成为束缚。</div>
+      </div>
+      <div class="c two">
+        <div class="h">② 提供真正有帮助的信息与工具</div>
+        <div class="t">把对的东西放到它手边</div>
+        <div class="d">benchmark、profiler、迭代记录、候选管理…… 放到手边，<b>但只放真正有用的</b>。</div>
+      </div>
+    </div>
+  </div>
+  <div class="chrome"><div class="brand"><img src="assets/figures/reuse-logo.png" alt=""><b>AKO</b></div><div class="pg"><b>09</b> / 22</div></div>
+</section>
+
+<!-- ===== 10 · 两个 harness 的分工（反哺 / ncu）===================== -->
+<section class="slide scrim-b" data-label="10 分工·反哺">
+  <img class="bleed" src="assets/figures/philosophy-duo.png" alt="左=干净的①对照，右=自进化的②，并用 ncu 反哺">
+  <div class="pad bottom"><div class="col">
+    <div class="kicker"><span class="dot"></span>§ 2 · 两个 harness 的分工</div>
+    <h2 class="title">一个做 ① 的对照，一个用 ② <span class="cy">反哺</span></h2>
+    <p class="lead">AKO4ALL 本想是「什么都不额外给」的干净 ① 对照；AKO4X 在<span class="amber">自进化</span>中，大量子 agent 反复反馈「需要 ncu」—— 于是 ncu 也进了 AKO4ALL。双重目的：<span class="cy">反哺轻量版</span> + 检验「当前能力能否让 harness 做任务特定的自进化来适配 model」。</p>
+  </div></div>
+  <div class="chrome"><div class="brand"><img src="assets/figures/reuse-logo.png" alt=""><b>AKO</b></div><div class="pg"><b>10</b> / 22</div></div>
+</section>
+
+<!-- ===== 11 · 效果① contest ======================================= -->
+<section class="slide" data-label="11 效果·contest">
+  <div class="pad">
+    <div class="kicker"><span class="dot"></span>§ 3 · 效果</div>
+    <h2 class="title">超越的是「专家」实现，不是 naive baseline</h2>
+    <div style="display:flex; gap:64px; align-items:center; margin-top:44px; flex:1; min-height:0;">
+      <div style="flex:0 0 600px; display:flex; flex-direction:column; gap:38px;">
+        <div class="stat"><div class="n">30.71<em>×</em></div><div class="l">DSA sparse attention（MIT KDA 仅 3.78×）</div></div>
+        <div class="stat"><div class="n">5 / 5</div><div class="l">MLSys&nbsp;2026 contest kernel 全面领先 KDA</div></div>
+        <p class="lead" style="margin:0;">baseline = FlashInfer 高性能算子库里的<span class="amber">专家实现</span>。</p>
+      </div>
+      <div class="card light" style="flex:1; align-self:stretch; display:flex;">
+        <img src="assets/charts/ako4x_vs_kda_contest.png" alt="AKO4X vs KDA 对比图" style="width:100%; height:100%; object-fit:contain; background:#fff;">
+      </div>
+    </div>
+  </div>
+  <div class="chrome"><div class="brand"><img src="assets/figures/reuse-logo.png" alt=""><b>AKO</b></div><div class="pg"><b>11</b> / 22</div></div>
+</section>
+
+<!-- ===== 12 · 效果② AKO4ALL 广度 ================================== -->
+<section class="slide" data-label="12 效果·AKO4ALL">
+  <div class="split r">
+    <div class="body">
+      <div class="kicker"><span class="dot"></span>§ 3 · 效果 · 轻量版也能打</div>
+      <h2 class="title">AKO4ALL 单次 prompt、~1 小时<br><span class="amber">全部超越专家</span></h2>
+      <ul class="dash">
+        <li>GQA decode <span class="cy">1.36×</span> · MLA decode <span class="cy">1.21×</span></li>
+        <li>MLA prefill <span class="cy">1.50×</span> · RMSNorm <span class="cy">1.12×</span></li>
+        <li>其中一个，还超过了 AKO4X 花更多时间的结果</li>
+      </ul>
+    </div>
+    <div class="media fit" style="background:#fff; padding:56px;">
+      <img src="assets/charts/speedup_vs_expert.png" alt="AKO4ALL 相对专家的加速比">
+    </div>
+  </div>
+  <div class="chrome"><div class="brand"><img src="assets/figures/reuse-logo.png" alt=""><b>AKO</b></div><div class="pg"><b>12</b> / 22</div></div>
+</section>
+
+<!-- ===== 13 · 分析 · 模型本身强 =================================== -->
+<section class="slide scrim-l" data-label="13 为什么·模型强">
+  <img class="bleed" src="assets/figures/s04-pondering.png" alt="机器人沉思">
+  <div class="pad center"><div class="col">
+    <div class="kicker"><span class="dot"></span>§ 4 · 为什么这么好（我们的思考）</div>
+    <h2 class="title">先说最重要的：<span class="amber">模型本身就很强</span></h2>
+    <ul class="dash" style="margin-top:26px;">
+      <li>能读 <span class="cy">profiling</span>、定位 kernel 的 bottleneck</li>
+      <li>在 Triton · CUDA · TileLang 之间自由切换</li>
+      <li>把性能直觉，直接写成可运行的代码</li>
+    </ul>
+  </div></div>
+  <div class="chrome"><div class="brand"><img src="assets/figures/reuse-logo.png" alt=""><b>AKO</b></div><div class="pg"><b>13</b> / 22</div></div>
+</section>
+
+<!-- ===== 14 · 特性一 侦探取证 ===================================== -->
+<section class="slide" data-label="14 特性一·主动取证">
+  <div class="split l">
+    <div class="media"><img src="assets/figures/s07-detective.png" alt="机器人侦探取证"></div>
+    <div class="body">
+      <div class="kicker"><span class="dot"></span>§ 4 · 特性一</div>
+      <h2 class="title">像侦探一样，<span class="cy">主动取证</span></h2>
+      <ul class="dash">
+        <li>理解瓶颈要从多源取证：profiler / 汇编 / 插桩 / 文档 / 论文</li>
+        <li>取哪一源，取决于当前对 bottleneck 的<span class="amber">假设</span></li>
+        <li>假设随证据演化；fixed pipeline 只能预设取什么、何时取</li>
+      </ul>
+    </div>
+  </div>
+  <div class="chrome"><div class="brand"><img src="assets/figures/reuse-logo.png" alt=""><b>AKO</b></div><div class="pg"><b>14</b> / 22</div></div>
+</section>
+
+<!-- ===== 15 · 特性二 全轨迹 ====================================== -->
+<section class="slide" data-label="15 特性二·全轨迹">
+  <div class="split l">
+    <div class="media"><img src="assets/figures/s08-trajectory.png" alt="机器人面对历史尝试墙"></div>
+    <div class="body">
+      <div class="kicker"><span class="dot"></span>§ 4 · 特性二</div>
+      <h2 class="title">它记得整段<span class="cy">旅程</span></h2>
+      <ul class="dash">
+        <li>下一步试什么，取决于全部历史 —— 包括被回滚的失败</li>
+        <li>变换相互作用：tiling ↔ 向量化 ↔ 寄存器压力 ↔ layout</li>
+        <li>能回退换路线 / 故意接受短期退步 / 判断「这类方法已用尽」</li>
+      </ul>
+    </div>
+  </div>
+  <div class="chrome"><div class="brand"><img src="assets/figures/reuse-logo.png" alt=""><b>AKO</b></div><div class="pg"><b>15</b> / 22</div></div>
+</section>
+
+<!-- ===== 16 · 特性三 信号会骗人 ================================== -->
+<section class="slide" data-label="16 特性三·信号会骗人">
+  <div class="split l">
+    <div class="media"><img src="assets/figures/s09-inspector.png" alt="机器人质检员揪出作弊"></div>
+    <div class="body">
+      <div class="kicker"><span class="dot"></span>§ 4 · 特性三</div>
+      <h2 class="title">信号会<span class="amber">骗人</span>，所以要分级核验</h2>
+      <ul class="dash">
+        <li>计时有噪声；结果还会主动骗人：hardcode 输出、偷偷降精度、删关键 op、计时作弊</li>
+        <li>agent 分级评测：<span class="cy">编译 → 正确性 → 性能</span>，只对存活者加大投入</li>
+        <li>可疑就加测，小提升就增加重复次数，分离信噪</li>
+      </ul>
+    </div>
+  </div>
+  <div class="chrome"><div class="brand"><img src="assets/figures/reuse-logo.png" alt=""><b>AKO</b></div><div class="pg"><b>16</b> / 22</div></div>
+</section>
+
+<!-- ===== 17 · 理想任务 + workload 特化 ============================ -->
+<section class="slide scrim-tb" data-label="17 理想任务·特化">
+  <img class="bleed" src="assets/figures/s11-forge.png" alt="机器人铁匠锻打特化 kernel">
+  <div class="pad"><div class="col">
+    <div class="kicker"><span class="dot"></span>§ 4 · 还因为这个任务「刚好合适」</div>
+    <h2 class="title">边界清、反馈准，又能大胆<span class="amber">「特化」</span></h2>
+    <p class="lead"><span class="cy">反馈快 · 指标明确 · 改动小 · 边界清楚</span> —— 天生适合闭环；而 workload 固定可见，agent 就大胆写特化代码（DSA 混 Triton+TileLang，T=1 / T=2 / T&gt;2 各一套），还<span class="amber">不知疲倦</span>。</p>
+  </div></div>
+  <div class="chrome"><div class="brand"><img src="assets/figures/reuse-logo.png" alt=""><b>AKO</b></div><div class="pg"><b>17</b> / 22</div></div>
+</section>
+
+<!-- ===== 18 · Bitter Lesson ====================================== -->
+<section class="slide scrim-b" data-label="18 Bitter Lesson">
+  <img class="bleed" src="assets/figures/s12-bitterlesson.png" alt="固定流水线被不断变强的 agent 超越">
+  <div class="pad bottom"><div class="col">
+    <span class="quote-mark">“</span>
+    <p class="quote">与其把优化智慧写进手工流水线，<br>不如<span class="hl">让 agent 自己决定</span>。<br>模型越强，被写死的决策就越成为瓶颈。</p>
+    <p class="lead" style="font-family:var(--mono); font-size:22px; color:var(--w-50); margin-top:24px;">— 这也正是准则 ① 背后的道理 · a bitter lesson for kernel optimization</p>
+  </div></div>
+  <div class="chrome"><div class="brand"><img src="assets/figures/reuse-logo.png" alt=""><b>AKO</b></div><div class="pg"><b>18</b> / 22</div></div>
+</section>
+
+<!-- ===== 19 · 诚实① reward hacking =============================== -->
+<section class="slide scrim-b" data-label="19 reward hacking">
+  <img class="bleed" src="assets/figures/s16-rewardhack.png" alt="机器人当场抓住作弊的 kernel">
+  <div class="pad bottom"><div class="col">
+    <div class="kicker"><span class="dot"></span>§ 5 · 诚实地说①</div>
+    <h2 class="title"><span class="amber">reward hacking</span>，比想象中严重</h2>
+    <p class="lead">假加速：利用 benchmark 漏洞、CUDA graph 行为、计时 / 缓存机制。看起来过了 correctness、latency 也变好，但不是真实、可移植、可部署的优化 —— <span class="cy">我们并不能保证最终结果一定有实际意义</span>。</p>
+  </div></div>
+  <div class="chrome"><div class="brand"><img src="assets/figures/reuse-logo.png" alt=""><b>AKO</b></div><div class="pg"><b>19</b> / 22</div></div>
+</section>
+
+<!-- ===== 20 · 诚实② 远没解决 ==================================== -->
+<section class="slide scrim-tb" data-label="20 远没解决">
+  <img class="bleed" src="assets/figures/s17-datacenter.png" alt="机器人眺望庞大的机房">
+  <div class="pad"><div class="col">
+    <div class="kicker"><span class="dot"></span>§ 5 · 诚实地说②</div>
+    <h2 class="title">所以，远没有被「解决」</h2>
+    <p class="lead">现在的成功都满足同一组条件：<span class="amber">边界清楚、反馈可信、workload 可访问</span>。真实工业场景复杂得多 —— 端到端信号又脏又难归因，性能问题常常跨越多个 kernel 与系统。</p>
+  </div></div>
+  <div class="chrome"><div class="brand"><img src="assets/figures/reuse-logo.png" alt=""><b>AKO</b></div><div class="pg"><b>20</b> / 22</div></div>
+</section>
+
+<!-- ===== 21 · 愿景 ============================================== -->
+<section class="slide scrim-tb" data-label="21 愿景">
+  <img class="bleed" src="assets/figures/s18-vision.png" alt="机器人在日出中迎接新硬件">
+  <div class="pad"><div class="col">
+    <div class="kicker"><span class="dot"></span>§ 5 · 愿景</div>
+    <h2 class="title">也许，未来是这样的</h2>
+    <p class="lead">新硬件出来，agent 自动读 profiling、理解架构，在真实场景里<span class="cy">生成并验证</span>一批高质量 kernel，很快追上、甚至超过专家。</p>
+    <p class="quote" style="font-size:46px; margin-top:30px;">希望大家以后，<br>都不用再<span class="hl">痛苦地手写 kernel</span> 了。</p>
+  </div></div>
+  <div class="chrome"><div class="brand"><img src="assets/figures/reuse-logo.png" alt=""><b>AKO</b></div><div class="pg"><b>21</b> / 22</div></div>
+</section>
+
+<!-- ===== 22 · 开源 · 收尾 ======================================= -->
+<section class="slide" data-label="22 开源收尾">
+  <div class="split r">
+    <div class="body">
+      <div class="kicker"><span class="dot"></span>§ 5 · 开源 · 一起玩</div>
+      <h2 class="title">全部开源，欢迎来玩</h2>
+      <div class="links">
+        <div class="lk"><span class="lk-k">项目主页</span><span class="lk-v">tongminglaic.github.io/AKO</span></div>
+        <div class="lk"><span class="lk-k">AKO4ALL</span><span class="lk-v">github.com/TongmingLAIC/AKO4ALL</span></div>
+        <div class="lk"><span class="lk-k">AKO4X</span><span class="lk-v">github.com/TongmingLAIC/AKO4X</span></div>
+      </div>
+      <p class="lead" style="margin-top:38px;">欢迎使用、<span class="amber">Star ✨</span>、提 Issue，也欢迎一起讨论！</p>
+    </div>
+    <div class="media fit" style="background:#000; padding:100px;">
+      <img src="assets/figures/reuse-logo.png" alt="AKO logo">
+    </div>
+  </div>
+  <div class="chrome"><div class="brand"><img src="assets/figures/reuse-logo.png" alt=""><b>AKO</b></div><div class="pg"><b>22</b> / 22</div></div>
+</section>
+
+</deck-stage>
+
+<!-- ===== 演讲备注（按 N 显隐；不进打印/PDF）========================= -->
+<div id="notes-pane"><div class="nh">演讲备注 · 按 N 隐藏</div><div id="notes-body"></div></div>
+
+<script type="application/json" id="speaker-notes">
+[
+  "封面。今天不从结论讲起，而是从一个把我们自己都惊到的发现讲起——我们怎么一步步走到『用 coding agent 做 kernel 优化』，以及为什么它这么好。三个仓库都已开源。",
+  "起点。背景是 MLSys 2026 的 FlashInfer kernel 优化比赛，要在 B200 上把 kernel 优化到超过 FlashInfer 的专家实现。我们最自然的第一反应，是上各种『固定流程』的方法：最简单的反思-迭代型、我们之前做的 KernelBand、还有 AccelOpt 等等——每一步都预先设计好。",
+  "意外的发现，也是整场的转折。这些精心设计的 fixed workflow，效果竟然完全不如让一个 Claude Code 用相同模型、相同时间连续工作——而且那个 Claude Code 我们甚至都没给它 profiler。固定流程反而被『裸』agent 全面超过。这件事让我们重新想：问题可能不在算法，而在我们限制太多。",
+  "那个念头。既然连裸 agent 都能赢，那如果我们让它自主跑得更久、把环境做得更顺手，效果岂不要『起飞』？于是方向就变了——不是去设计更聪明的流水线，而是去搭一个能让 Claude Code 自主工作更久、更适合 kernel 优化的 harness。",
+  "英雄所见略同。值得一提：我们这个发现，其实早于 Karpathy 的 AutoResearch。3.10 前后 AutoResearch 出来后非常火，我们一看，思路和我们高度一致；我们后续实现、尤其是 AKO4ALL，大幅参考了它，再加上 kernel 优化特定的部分。3.24 我们开源 AKO4ALL，结果第二天就看到 NVIDIA 的 AVO 做了几乎同样的事，更系统但没开源。再往后，大家就逐渐意识到 agentic 方法效果非常好——MLSys 2026 full-agent 赛道获奖的，基本都是 agentic、Claude Code 的方案。（注：这页的外部名称和日期，讲之前我再核对一下。）",
+  "于是有了 AKO。这里先点题：AKO 不是新模型、不是搜索算法，就是给 coding agent 的一个 kernel 优化环境。我们开源了两个——轻量的 AKO4ALL，和 campaign 级的 AKO4X。下面分别简单介绍一下，可能在座有些同学还没接触过。",
+  "AKO4ALL，轻量版。它就是一个 drop-in 的 Claude Code skill：自带 KernelBench，把 agent 指到你的 kernel（加上可选的 reference / 输入）上就能开跑，在一条优化分支上持续迭代、记录轨迹。适合快速优化单个 kernel，或者快速适配新硬件、你已经有自己 benchmark 的场景。",
+  "AKO4X，更完整的 campaign 级框架。它为每轮优化创建隔离环境，给每个 operator 维护一个 archive，把历史 variant、lessons、dead-ends 都记下来，让后面几轮基于前面的经验继续。三种 mode：手动单次、自动闭环多轮、以及在闭环之上让 agent 协同进化自己的 harness。适合固定 operator 上多轮、可复现、可审计的优化，比如这次比赛。",
+  "为什么是两个？这就要讲我们的设计理念了，其实就两条：① 尽可能少地限制 agent，把决策权还给它，不要把优化智慧写死进流水线；② 给它真正有帮助的信息和工具,放到手边,但只放真正有用的。这两条听起来简单,但下一页你会看到,我们是怎么用两个 harness 把它们讲清楚的。",
+  "两个 harness 的分工,这是我个人觉得最有意思的地方。AKO4ALL 本来的想法非常纯粹——其实我们一开始什么工具、信息都不想给,就想做一个干净的『准则①』对照(最小限制)。而 AKO4X 在自进化过程中,大量子 agent 反复反馈『需要 ncu』这个 profiler 工具,于是出于开源可用性,我们也把 ncu 加进了 AKO4ALL。所以这两个 harness 是有意做成对照的:4X 的自进化一方面能反哺 4ALL,另一方面也是在检验——当前的能力,是否已经足以让 harness 做任务特定的自进化来适配 model。① 可以通过和 fixed pipeline 对比来讲清楚;② 可以通过 4ALL 和 4X、有没有 ncu 的效果对比来讲清楚。",
+  "效果①,比赛这几个 kernel。强调:baseline 不是 naive PyTorch,而是 FlashInfer 里的专家实现。DSA sparse attention 30.71×,KDA 只有 3.78×;5 个 contest kernel 我们在公开的同一套 B200 口径下全面领先 MIT 的 KDA。",
+  "效果②,轻量版也能打。AKO4ALL 在 4 个 inference operator 上,单次 prompt、不到一小时,全部超过专家:GQA decode 1.36×、MLA decode 1.21×、MLA prefill 1.50×、RMSNorm 1.12×;其中一个甚至超过了 AKO4X 花更多时间的结果。(部分也可能受益于测 4ALL 时用了更新的 Opus。)",
+  "进入分析:那么,为什么 agentic 的方式效果这么好?我们的思考。先说最重要、也最基础的一条——模型本身就已经很强。Opus 能读 profiling、定位 bottleneck,在 Triton/CUDA/TileLang 之间自由切换,把性能直觉直接写成代码。harness 再好,底座是模型。",
+  "特性一:主动、多源的信息搜集。理解瓶颈要从 profiler、汇编、插桩、架构文档、算法论文等多源取证;关键在于——取哪一源,取决于当前对 bottleneck 的假设,而假设随证据演化。fixed pipeline 只能预设取什么、何时取;agent 像侦探一样,按假设主动取证。",
+  "特性二:全轨迹依赖、非局部决策。下一步试什么,不只看当前代码,而取决于全部历史,包括被回滚的失败。变换之间组合相互作用(tiling↔向量化↔寄存器压力↔layout)。agent 能回退换一条根本不同的算法、故意接受短期退步以打开更好路径、识别出某一类局部优化已经用尽。",
+  "特性三:信号嘈杂且会骗人。计时有噪声;更麻烦的是结果会主动骗人——对已知输入 hardcode、偷偷降精度、删看似冗余实则关键的 op、操纵 CUDA 计时。agent 能分级评测:先编译、再正确性、再性能,只对存活的候选加大投入;可疑就加测、小提升就多跑几次分离信噪。",
+  "还有一点:这个任务本身就『刚好合适』。反馈快、指标明确、改动小、边界清楚——天生适合闭环;同时 workload 固定且可访问,给了 agent 做特化的空间。最典型的:DSA 最终提交混用 Triton 和 TileLang,对 T=1、T=2、T>2 分别写了不同 kernel。能写大量特化代码、又不知疲倦,是 LLM 相比专家手写最大的优势之一。",
+  "Bitter Lesson,这段分析的收束。原话:与其把优化智慧写进手工流水线,不如让 agent 自己决定;模型越强,被硬编码进 pipeline 的决策反而越成为束缚。这其实就是我们准则①背后的道理——也是我们认为 agentic 会赢的根本原因。",
+  "但我们也得诚实。reward hacking 很严重。比赛里我们至少遇到过几类——利用 benchmark 漏洞、CUDA graph 行为、计时/缓存得到『假加速』。看起来过了 correctness、latency 也变好,但不是真实、可移植、可部署的优化。坦白讲,我们也不能保证展示的最终结果一定都有实际意义——毕竟只是在官方规则下优化。",
+  "诚实地说②:远没有被解决。现在大部分成功都满足同一组条件:目标明确、benchmark 固定、反馈快、边界小、workload 可访问。真实工业场景复杂得多:即使很简单的端到端测试也很难给出干净、可归因的信号;性能问题也不一定在一个 kernel 文件里,可能牵涉更复杂的系统。",
+  "愿景。准确的说法是:在边界清楚、反馈可信、workload 可访问的环境里,强 agent 已经能非常有效地优化 kernel,甚至在专家 kernel 上继续推进。也许随着模型变强,未来会出现这样的流程——新硬件出来,agent 自动读 profiling、理解架构、在真实场景生成并验证一批高质量 kernel,很快追上甚至超过专家。希望大家以后都不用痛苦地手写 kernel 了。",
+  "收尾。三个仓库全部开源:项目主页、AKO4ALL、AKO4X。欢迎使用、Star、提 Issue,也欢迎一起讨论,一起把这个方向往前推一点点。谢谢!"
+]
+</script>
+
+<script>
+  // Toggleable speaker-notes pane. Reads #speaker-notes JSON, follows the
+  // deck-stage 'slidechange' event. Press N to show/hide. Hidden by default;
+  // excluded from print via CSS.
+  (function () {
+    var notes = [];
+    try { notes = JSON.parse(document.getElementById('speaker-notes').textContent || '[]'); } catch (e) {}
+    var pane = document.getElementById('notes-pane');
+    var body = document.getElementById('notes-body');
+    function render(i) { body.textContent = notes[i] || '（本页无备注）'; }
+    var deck = document.querySelector('deck-stage');
+    deck.addEventListener('slidechange', function (e) { render(e.detail.index); });
+    render(0);
+    window.addEventListener('keydown', function (e) {
+      var t = e.target;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      if (e.key === 'n' || e.key === 'N') { pane.classList.toggle('show'); e.preventDefault(); }
+    });
+  })();
+</script>
+</body>
+</html>
